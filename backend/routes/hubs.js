@@ -1,13 +1,26 @@
 const express = require('express')
+const cache = require('../config/cache')
 const Hub = require('../models/Hub')
 const authGuard = require('../middleware/authGuard')
 const authorize = require('../middleware/authorize')
 
 const router = express.Router()
+const HUBS_CACHE_KEY = 'hubs'
 
 router.get('/', async (req, res) => {
-  const hubs = await Hub.find()
+  const cachedHubs = cache.get(HUBS_CACHE_KEY)
 
+  if (cachedHubs !== undefined) {
+    res.set('X-Cache', 'HIT')
+    return res.json({
+      success: true,
+      hubs: cachedHubs,
+    })
+  }
+
+  const hubs = await Hub.find().lean()
+  cache.set(HUBS_CACHE_KEY, hubs)
+  res.set('X-Cache', 'MISS')
   return res.json({
     success: true,
     hubs,
@@ -41,6 +54,7 @@ router.patch('/:id', authGuard, authorize('agent'), async (req, res) => {
       : !hub.isOperational
 
   await hub.save()
+  cache.del(HUBS_CACHE_KEY)
 
   return res.json({
     success: true,
