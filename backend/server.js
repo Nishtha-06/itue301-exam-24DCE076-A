@@ -8,6 +8,7 @@ const requestLogger = require('./middleware/requestLogger')
 const authRoutes = require('./routes/auth')
 const hubRoutes = require('./routes/hubs')
 const parcelRoutes = require('./routes/parcels')
+require('./listeners/notificationListener')
 
 const app = express()
 const PORT = process.env.PORT || 5000
