@@ -6,6 +6,8 @@ const mongoose = require('mongoose')
 const connectDB = require('./config/db')
 const requestLogger = require('./middleware/requestLogger')
 const authRoutes = require('./routes/auth')
+const hubRoutes = require('./routes/hubs')
+const parcelRoutes = require('./routes/parcels')
 
 const app = express()
 const PORT = process.env.PORT || 5000
@@ -15,6 +17,8 @@ app.use(requestLogger)
 app.use(express.json())
 
 app.use('/api/v1/auth', authRoutes)
+app.use('/api/v1/hubs', hubRoutes)
+app.use('/api/v1/parcels', parcelRoutes)
 
 app.get('/', (req, res) => {
   res.json({ message: 'MERN Practical Exam API is running' })
@@ -46,20 +50,25 @@ app.use((error, req, res, next) => {
   const statusCode =
     error.code === 11000
       ? 409
-      : error.name === 'ValidationError'
+      : error.name === 'ValidationError' || error.name === 'CastError'
         ? 400
         : error.statusCode || error.status || 500
 
-  const message =
-    error.code === 11000
-      ? 'Email is already registered.'
-      : statusCode >= 500
-        ? 'Internal server error.'
-        : error.name === 'ValidationError'
-          ? 'Request validation failed.'
-          : error.statusCode
-            ? error.message
-            : 'Invalid request.'
+  let message
+
+  if (error.code === 11000) {
+    message = 'A record with a duplicate value already exists.'
+  } else if (statusCode >= 500) {
+    message = 'Internal server error.'
+  } else if (error.name === 'ValidationError') {
+    message = Object.values(error.errors)
+      .map((validationError) => validationError.message)
+      .join('; ')
+  } else if (error.name === 'CastError') {
+    message = `Invalid ${error.path}.`
+  } else {
+    message = error.statusCode ? error.message : 'Invalid request.'
+  }
 
   return res.status(statusCode).json({
     success: false,
